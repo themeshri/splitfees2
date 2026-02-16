@@ -1,0 +1,226 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Cabinet Grotesk';
+  src: url('https://cdn.jsdelivr.net/npm/@fontsource/cabinet-grotesk@5.0.1/files/cabinet-grotesk-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cabinet Grotesk';
+  src: url('https://cdn.jsdelivr.net/npm/@fontsource/cabinet-grotesk@5.0.1/files/cabinet-grotesk-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cabinet Grotesk';
+  src: url('https://cdn.jsdelivr.net/npm/@fontsource/cabinet-grotesk@5.0.1/files/cabinet-grotesk-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cabinet Grotesk';
+  src: url('https://cdn.jsdelivr.net/npm/@fontsource/cabinet-grotesk@5.0.1/files/cabinet-grotesk-latin-800-normal.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    /* True dark backgrounds - no gradients */
+    --bg-primary: 6 8 15;           /* #06080f */
+    --bg-secondary: 12 16 25;       /* #0c1019 */
+    --bg-elevated: 18 24 40;        /* #121828 */
+    --bg-surface: 24 32 54;         /* #182036 */
+    
+    /* Sharp accent colors */
+    --accent-primary: 0 232 123;    /* #00e87b electric green */
+    --accent-secondary: 0 194 255;  /* #00c2ff cyan */
+    --accent-warning: 255 178 36;   /* #ffb224 amber */
+    --accent-danger: 255 68 103;    /* #ff4467 red */
+    
+    /* Text hierarchy */
+    --text-primary: 232 236 244;    /* #e8ecf4 */
+    --text-secondary: 122 133 153;  /* #7a8599 */
+    --text-tertiary: 74 85 104;     /* #4a5568 */
+    
+    /* Subtle borders */
+    --border-default: 30 42 58;     /* #1e2a3a */
+    --border-active: 45 63 87;      /* #2d3f57 */
+    
+    /* P&L colors */
+    --color-profit: 0 232 123;      /* #00e87b */
+    --color-loss: 255 68 103;       /* #ff4467 */
+    --color-neutral: 122 133 153;   /* #7a8599 */
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  
+  body {
+    @apply text-foreground antialiased;
+    background: rgb(6, 8, 15);
+    font-family: 'Cabinet Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    position: relative;
+  }
+  
+  /* Subtle noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    opacity: 0.015;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' /%3E%3C/svg%3E");
+    z-index: 1;
+  }
+  
+  /* All content above noise */
+  #__next, main, div {
+    position: relative;
+    z-index: 2;
+  }
+}
+
+/* Typography */
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Cabinet Grotesk', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Monospace for numbers and data */
+.font-mono {
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Remove all generic utilities - no gradients, glows, or glass effects */
+@layer utilities {
+  /* Dense data tables */
+  .data-row {
+    @apply border-b border-border/30 h-11;
+  }
+  
+  .data-row:hover {
+    @apply bg-white/[0.02];
+  }
+  
+  /* Flat buttons with sharp corners */
+  .btn-primary {
+    @apply bg-accent-primary text-black font-medium px-4 py-2 hover:bg-accent-primary/90 transition-colors;
+  }
+  
+  .btn-secondary {
+    @apply border border-accent-primary/50 text-accent-primary font-medium px-4 py-2 hover:bg-accent-primary/10 transition-colors;
+  }
+  
+  .btn-ghost {
+    @apply text-text-secondary hover:text-text-primary font-medium px-4 py-2 transition-colors;
+  }
+  
+  /* Status indicators */
+  .indicator-profit {
+    @apply text-color-profit;
+  }
+  
+  .indicator-loss {
+    @apply text-color-loss;
+  }
+  
+  .indicator-neutral {
+    @apply text-color-neutral;
+  }
+  
+  /* Minimal ticker animation */
+  .ticker-scroll {
+    animation: ticker-scroll 20s linear infinite;
+  }
+  
+  @keyframes ticker-scroll {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/* Custom scrollbar for data-dense interface */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgb(12, 16, 25);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(45, 63, 87);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(74, 85, 104);
+}
+
+/* Remove focus rings, use border instead */
+*:focus {
+  outline: none;
+}
+
+*:focus-visible {
+  @apply ring-1;
+  ring-color: rgba(0, 232, 123, 0.5);
+}
+
+/* Data table specific styles */
+table {
+  @apply w-full;
+}
+
+thead {
+  @apply bg-bg-secondary/50 text-xs uppercase tracking-wider text-text-secondary;
+}
+
+th {
+  @apply font-medium px-3 py-2 text-left;
+}
+
+td {
+  @apply px-3 py-2;
+}
+
+/* Right-align numeric columns */
+th.numeric,
+td.numeric {
+  @apply text-right font-mono;
+}
+
+/* Rank column special treatment */
+td.rank {
+  @apply font-mono text-sm;
+}
+
+td.rank.top-3 {
+  @apply text-accent-primary font-bold;
+}

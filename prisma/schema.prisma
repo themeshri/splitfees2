@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ AUTH & USERS ============
+
+model User {
+  id              String   @id @default(cuid())
+  xAccountId      String   @unique           // Twitter user ID
+  xHandle         String                      // @handle
+  xFollowerCount  Int      @default(0)
+  solanaWallet    String?                     // payout wallet (optional for mock)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  posts           Post[]
+  scores          Score[]
+  payouts         Payout[]
+  campaignUsers   CampaignUser[]
+}
+
+// ============ PROJECTS & CAMPAIGNS ============
+
+model Project {
+  id              String   @id @default(cuid())
+  name            String
+  ticker          String                      // $TICKER
+  contractAddress String   @unique           // pump.fun CA
+  chain           String   @default("solana")
+  creatorWallet   String                      // original creator wallet (for verification)
+  platformWallet  String?                     // derived wallet for fee collection
+  website         String?
+  logoUrl         String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  campaigns       Campaign[]
+  feeTransactions FeeTransaction[]
+}
+
+model Campaign {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id])
+  status          CampaignStatus @default(ACTIVE)
+  startedAt       DateTime @default(now())
+  endedAt         DateTime?
+
+  campaignUsers   CampaignUser[]
+  scores          Score[]
+  distributions   Distribution[]
+}
+
+model CampaignUser {
+  id              String   @id @default(cuid())
+  campaignId      String
+  campaign        Campaign @relation(fields: [campaignId], references: [id])
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  joinedAt        DateTime @default(now())
+  isBanned        Boolean  @default(false)
+  banReason       String?
+
+  @@unique([campaignId, userId])
+}
+
+enum CampaignStatus {
+  ACTIVE
+  PAUSED
+  FINISHED
+}
+
+// ============ X/TWITTER TRACKING ============
+
+model Post {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  xPostId         String   @unique           // tweet ID
+  campaignId      String
+  content         String?                     // tweet text (for quality analysis)
+  hasMedia        Boolean  @default(false)
+  mediaType       MediaType?
+
+  // Metrics (updated each scrape cycle) - stored as JSON for flexibility
+  metrics         Json     @default("{}")     // { views: 0, likes: 0, retweets: 0, ... }
+  
+  // Legacy fields for backward compatibility (will migrate to metrics JSON)
+  impressions     Int      @default(0)       // Now stored as metrics.views
+  likes           Int      @default(0)
+  retweets        Int      @default(0)
+  replies         Int      @default(0)
+  quotes          Int      @default(0)
+  bookmarks       Int      @default(0)
+
+  // KOL interactions
+  kolInteractions Int      @default(0)        // count of 10K+ accounts engaging
+
+  // Admin overrides
+  isEligible      Boolean  @default(true)    // Admin can mark as ineligible
+  scoreOverride   Float?                      // Admin can set manual score
+  overrideReason  String?                     // Reason for override
+
+  postedAt        DateTime
+  lastScrapedAt   DateTime?
+  createdAt       DateTime @default(now())
+
+  scores          Score[]
+  overrides       TweetOverride[]
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  GIF
+}
+
+// ============ SCORING ============
+
+model Score {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  campaignId      String
+  campaign        Campaign @relation(fields: [campaignId], references: [id])
+  postId          String?
+  post            Post?    @relation(fields: [postId], references: [id])
+
+  rawScore        Float                       // calculated score
+  scoreBreakdown  Json?                       // { impressions, engagement, kol, content }
+  periodStart     DateTime                    // scoring period
+  periodEnd       DateTime
+
+  createdAt       DateTime @default(now())
+
+  @@index([campaignId, userId])
+  @@index([campaignId, rawScore])
+}
+
+// ============ FEES & DISTRIBUTIONS ============
+
+model FeeTransaction {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id])
+  txSignature     String   @unique           // Solana tx sig
+  amountLamports  BigInt                      // amount in lamports
+  amountSol       Float                       // amount in SOL
+  senderWallet    String
+  detectedAt      DateTime @default(now())
+  distributionId  String?                     // linked to distribution when processed
+
+  @@index([projectId, detectedAt])
+}
+
+model Distribution {
+  id              String   @id @default(cuid())
+  campaignId      String
+  campaign        Campaign @relation(fields: [campaignId], references: [id])
+  totalFeeSol     Float                       // total fees in this distribution
+  platformCutSol  Float                       // 20% platform
+  distributedSol  Float                       // 80% to bagworkers
+  recipientCount  Int                         // how many bagworkers paid
+  status          DistributionStatus @default(PENDING)
+  executedAt      DateTime?
+  createdAt       DateTime @default(now())
+
+  payouts         Payout[]
+}
+
+model Payout {
+  id              String   @id @default(cuid())
+  distributionId  String
+  distribution    Distribution @relation(fields: [distributionId], references: [id])
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  amountSol       Float
+  amountLamports  BigInt
+  txSignature     String?                     // Solana tx sig once sent
+  status          PayoutStatus @default(PENDING)
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+enum DistributionStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum PayoutStatus {
+  PENDING
+  SENT
+  CONFIRMED
+  FAILED
+}
+
+// ============ ADMIN FEATURES ============
+
+model TweetOverride {
+  id              String   @id @default(cuid())
+  postId          String
+  post            Post     @relation(fields: [postId], references: [id])
+  overrideType    OverrideType
+  scoreMultiplier Float?                      // For SCORE type
+  ineligibleReason String?                    // For INELIGIBLE type
+  boostAmount     Float?                      // For BOOST type
+  adminUserId     String                      // Admin who made the override
+  createdAt       DateTime @default(now())
+}
+
+enum OverrideType {
+  SCORE
+  INELIGIBLE
+  BOOST
+}
+
+model MetricConfig {
+  id              String   @id @default(cuid())
+  metric          String   @unique           // "views", "likes", "retweets", etc.
+  weight          Float    @default(1.0)
+  enabled         Boolean  @default(true)
+  minValue        Float?                      // Minimum value to count
+  maxValue        Float?                      // Cap value for calculation
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AdminUser {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  role            AdminRole @default(MODERATOR)
+  isActive        Boolean  @default(true)
+  lastLogin       DateTime?
+  createdAt       DateTime @default(now())
+  
+  auditLogs       AdminAuditLog[]
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  MODERATOR
+}
+
+model AdminAuditLog {
+  id              String   @id @default(cuid())
+  adminUserId     String
+  adminUser       AdminUser @relation(fields: [adminUserId], references: [id])
+  action          String                      // "OVERRIDE_SCORE", "BAN_USER", etc.
+  entityType      String                      // "POST", "USER", "CAMPAIGN"
+  entityId        String
+  previousValue   Json?
+  newValue        Json?
+  metadata        Json?                       // Additional context
+  createdAt       DateTime @default(now())
+}
+
+// ============ MOCK DATA FOR DEVELOPMENT ============
+
+model MockUser {
+  id              String   @id @default(cuid())
+  xHandle         String   @unique
+  xAccountId      String   @unique
+  followerCount   Int
+  isActive        Boolean  @default(true)
+  solanaWallet    String
+  createdAt       DateTime @default(now())
+}
+
+model MockTweet {
+  id              String   @id @default(cuid())
+  xPostId         String   @unique
+  userId          String
+  content         String
+  ticker          String
+  metrics         Json                        // { views: n, likes: n, ... }
+  hasMedia        Boolean  @default(false)
+  mediaType       String?
+  postedAt        DateTime
+  createdAt       DateTime @default(now())
+}
